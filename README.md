@@ -115,9 +115,3 @@ docker compose up -d postgres && dotnet test tests/QueryPilot.IntegrationTests
       previous result set)
 - [ ] Phase 4 - Auth, per-user rate limiting, query history
 
-## Attribution
-
-Architecture and feature set inspired by
-[AjinkyaTaranekar/ai_toolkit](https://github.com/AjinkyaTaranekar/ai_toolkit) (C++ /
-PostgreSQL extension). QueryPilot is an independent reimplementation in C#/.NET with its
-own architecture, API design, safety layer, and test suite - not a direct port.
