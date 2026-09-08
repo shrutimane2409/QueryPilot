@@ -1,0 +1,30 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.userosscache
+*.sln.docstates
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## Test results
+TestResults/
+*.trx
+
+## Secrets / local config
+appsettings.*.local.json
+*.env
+.env
+
+## Node / frontend (once added)
+node_modules/
+dist/
+build/
+
+## OS
+.DS_Store
+Thumbs.db

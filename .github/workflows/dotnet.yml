@@ -1,0 +1,60 @@
+name: .NET CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: querypilot
+          POSTGRES_USER: querypilot
+          POSTGRES_PASSWORD: querypilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U querypilot -d querypilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore QueryPilot.sln
+
+      - name: Build
+        run: dotnet build QueryPilot.sln --no-restore -c Release
+
+      - name: Apply schema
+        run: PGPASSWORD=querypilot psql -h localhost -U querypilot -d querypilot -f database/schema.sql
+        env:
+          PGPASSWORD: querypilot
+
+      - name: Unit tests
+        run: dotnet test tests/QueryPilot.UnitTests --no-build -c Release --logger "trx;LogFileName=unit-tests.trx"
+
+      - name: Integration tests
+        run: dotnet test tests/QueryPilot.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration-tests.trx"
+        env:
+          Database__ConnectionString: "Host=localhost;Port=5432;Database=querypilot;Username=querypilot;Password=querypilot"
+
+      - name: Publish test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: '**/*.trx'

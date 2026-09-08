@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: querypilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: querypilot
+      POSTGRES_USER: querypilot
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - querypilot-pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U querypilot -d querypilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: querypilot-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - querypilot-ollama:/root/.ollama
+    # Pull the model on first start. `docker compose exec ollama ollama pull llama3.2`
+    # also works if you'd rather do it manually / after the container is up.
+    entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 3 && ollama pull llama3.2:3b && wait"]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: querypilot-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      AI__Provider: Ollama
+      AI__Ollama__BaseUrl: http://ollama:11434
+      AI__Ollama__Model: llama3.2:3b
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=querypilot;Username=querypilot;Password=postgres"
+      Cors__AllowedOrigins__0: "http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+
+volumes:
+  querypilot-pgdata:
+  querypilot-ollama:
