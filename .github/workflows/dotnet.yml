@@ -40,7 +40,10 @@ jobs:
         run: dotnet build QueryPilot.sln --no-restore -c Release
 
       - name: Apply schema
-        run: PGPASSWORD=querypilot psql -h localhost -U querypilot -d querypilot -f database/schema.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -h localhost -U querypilot -d querypilot -f database/schema.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U querypilot -d querypilot -f database/seed.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U querypilot -d querypilot -f database/demo-reader.sql
         env:
           PGPASSWORD: querypilot
 
@@ -51,6 +54,7 @@ jobs:
         run: dotnet test tests/QueryPilot.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration-tests.trx"
         env:
           Database__ConnectionString: "Host=localhost;Port=5432;Database=querypilot;Username=querypilot;Password=querypilot"
+          Database__ReadOnlyConnectionString: "Host=localhost;Port=5432;Database=querypilot;Username=querypilot_reader;Password=querypilot_reader_demo"
 
       - name: Publish test results
         uses: actions/upload-artifact@v4

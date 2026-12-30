@@ -27,7 +27,7 @@ top of it. See `docs/architecture.md` for the full breakdown.
 
 ## Safety boundaries
 
-This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; the current implementation falls back to the main connection string if this is omitted. Use synthetic data for demos. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work.
+This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; query execution now fails closed if that setting is missing or uses the memory-store username. Docker Compose provisions a demo-only reader restricted to `customers` and `orders`. Use synthetic data for demos. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work.
 
 ## Tech stack
 
@@ -72,6 +72,8 @@ docker compose up -d
 ```
 API available at `http://localhost:8080`, Swagger at `http://localhost:8080/swagger`.
 
+**Existing volumes:** the new role is initialized automatically only on a fresh PostgreSQL volume. Apply it non-destructively with `docker compose exec -T postgres psql -U querypilot -d querypilot < database/demo-reader.sql` before restarting the API. See [database setup](docs/database.md).
+
 ### Option B: API on the host, dependencies in Docker
 
 ```bash
@@ -110,7 +112,12 @@ curl -X POST http://localhost:5080/api/query/ask \
 
 ```bash
 dotnet test tests/QueryPilot.UnitTests
-docker compose up -d postgres && dotnet test tests/QueryPilot.IntegrationTests
+docker compose up -d postgres
+# If using an existing volume, apply the reader script as above.
+# Explicit configuration for the local demo DB (CI supplies its own settings).
+Database__ConnectionString='Host=localhost;Port=5432;Database=querypilot;Username=querypilot;Password=postgres' \
+Database__ReadOnlyConnectionString='Host=localhost;Port=5432;Database=querypilot;Username=querypilot_reader;Password=querypilot_reader_demo' \
+dotnet test tests/QueryPilot.IntegrationTests
 ```
 
 ## Roadmap

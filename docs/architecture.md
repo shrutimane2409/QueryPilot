@@ -29,9 +29,10 @@ prompt --> IQueryService (AI) --> raw SQL
                         |                         |
                     Blocked                    Approved
                         |                         |
-                 403 + reasons          IQueryExecutionService.ExecuteAsync()
+                 block + reasons        IQueryExecutionService.ExecuteAsync()
                                                     |
-                                              read-only txn, row limit,
+                                              separate reader role,
+                                              read-only txn, row cap,
                                               statement timeout
                                                     |
                                                  results
@@ -48,14 +49,15 @@ It rejects anything that:
 - doesn't start with `SELECT` or `WITH`,
 - contains any DDL/DML/administrative keyword, anywhere in the statement.
 
-It approves everything else, but auto-appends a `LIMIT` if the query doesn't already have one.
+It approves remaining statements and attempts to add a default `LIMIT` when none is detected. This regex/statement-splitting approach is a heuristic, not exhaustive PostgreSQL syntax or semantic validation. The execution layer separately caps returned rows. `/api/query/ask` represents blocked queries as HTTP 200 with `Approved=false`; `/api/query/execute` returns 403 for blocked inputs.
 
 `QueryRepository` (`Infrastructure/Database/QueryRepository.cs`) adds a second, independent layer
-of defense at execution time: it opens an explicit `READ ONLY` transaction and always rolls it
-back, so even a statement that somehow slipped past the validator cannot commit a mutation.
-In production, point `Database:ReadOnlyConnectionString` at a Postgres role that only has
-`SELECT` grants (see the commented-out role setup at the bottom of `database/schema.sql`) for a
-third, database-enforced layer.
+of defense at execution time: it opens an explicit `READ ONLY` transaction, sets a timeout,
+caps returned rows, and rolls it back. A separate configured reader username is required;
+there is no fallback to the connection used by the memory store. The demo reader can only
+select from `customers` and `orders`. Verify effective privileges before connecting a deployment;
+a distinct username alone does not establish least privilege or tenant isolation. See
+[database setup](database.md).
 
 ## AI providers
 
