@@ -79,6 +79,8 @@ Response shape matches `result` above.
 
 ## Memory
 
+This prototype's memory entries are shared across callers. These endpoints are not authenticated or tenant-scoped, and entries can be included in prompts sent to the configured AI provider. Only synthetic demo context belongs here. A public deployment with real data requires authentication, authorization and tenant-scoped memory before exposing these routes.
+
 | Method | Path | Description |
 |---|---|---|
 | POST | `/api/memory` | Create a memory entry |
