@@ -28,16 +28,26 @@ docker compose up -d postgres
 | notes | text | optional, human-facing |
 | created_at / updated_at | timestamptz | |
 
-## Read-only execution role (recommended for production)
+## Separate query-reader role (required)
 
-The Safe SQL Engine validates SQL in application code, but defense in depth means the database
-itself shouldn't trust that validation either. Create a role that is physically incapable of
-writing, and point `Database:ReadOnlyConnectionString` at it:
+The memory store uses `Database__ConnectionString`. Query execution uses
+`Database__ReadOnlyConnectionString` and rejects missing configuration or the
+same username. The API still sets a read-only transaction and a statement timeout.
 
-```sql
-CREATE ROLE querypilot_reader LOGIN PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE querypilot TO querypilot_reader;
-GRANT USAGE ON SCHEMA public TO querypilot_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO querypilot_reader;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO querypilot_reader;
+For **local synthetic data only**, Docker Compose applies `database/demo-reader.sql`
+on fresh volumes. Existing demo volumes can be upgraded without deleting data:
+
+```bash
+docker compose exec -T postgres psql -U querypilot -d querypilot < database/demo-reader.sql
+docker compose up -d api
 ```
+
+For a deployment, provision a dedicated login with a unique secret through your
+database administrator. Grant only the intended tables or views (not `database_memory`,
+not the entire schema, and no default grants for future tables). Review inherited
+role memberships and PUBLIC grants, then set the reader connection string via a
+secret manager or environment configuration. Never reuse the demo credentials.
+
+The application checks the connection configuration, not the effective privileges
+of an arbitrary deployment role. Verify permissions in the target database; this
+is not authentication, tenant isolation or parser-level SQL validation.

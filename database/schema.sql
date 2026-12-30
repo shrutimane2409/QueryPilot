@@ -33,12 +33,6 @@ CREATE TABLE IF NOT EXISTS database_memory (
 
 CREATE INDEX IF NOT EXISTS idx_database_memory_category ON database_memory(category);
 
--- Recommended (production): a role QueryPilot's execution engine connects as,
--- which physically cannot run anything but SELECT - a second layer of defense
--- behind the application-level SQL safety validator.
---
--- CREATE ROLE querypilot_reader LOGIN PASSWORD 'change-me';
--- GRANT CONNECT ON DATABASE querypilot TO querypilot_reader;
--- GRANT USAGE ON SCHEMA public TO querypilot_reader;
--- GRANT SELECT ON ALL TABLES IN SCHEMA public TO querypilot_reader;
--- ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO querypilot_reader;
+-- Provision the restricted demo reader separately with database/demo-reader.sql.
+-- For deployed environments, grant a dedicated login access only to approved tables/views,
+-- and configure Database__ReadOnlyConnectionString with a deployment-specific secret.

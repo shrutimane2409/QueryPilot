@@ -42,7 +42,7 @@ public class QueryService : IQueryService
             .Replace("{{schema}}", schema)
             .Replace("{{memory}}", memoryContext);
 
-        _logger.LogInformation("Generating SQL for prompt: {Prompt}", request.Prompt);
+        _logger.LogInformation("Generating SQL for a user request.");
 
         var completion = await _aiService.CompleteAsync(systemPrompt, request.Prompt, cancellationToken);
         var sql = StripCodeFences(completion).Trim();

@@ -10,8 +10,8 @@ public class DatabaseOptions
 
     /// <summary>
     /// Connection string for a role with SELECT-only privileges, used to execute
-    /// AI-generated queries. Falls back to <see cref="ConnectionString"/> if not set
-    /// (fine for local dev, NOT recommended for production).
+    /// AI-generated queries. Must be configured separately from the memory-store
+    /// connection; query execution fails closed if it is missing.
     /// </summary>
     public string? ReadOnlyConnectionString { get; set; }
 
