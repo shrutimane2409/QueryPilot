@@ -1,5 +1,7 @@
 # QueryPilot
 
+[![.NET CI](https://github.com/shrutimane2409/QueryPilot/actions/workflows/dotnet.yml/badge.svg)](https://github.com/shrutimane2409/QueryPilot/actions/workflows/dotnet.yml)
+
 **AI-powered natural language → SQL assistant for PostgreSQL, with a safety-validated
 execution pipeline.**
 
@@ -22,6 +24,10 @@ AI-generated SQL to run unsupervised.** `SqlSafetyValidator` is a deterministic,
 unit-tested gate that every AI-generated statement must pass before execution; the
 execution layer then adds a second, independent defense (`READ ONLY` transactions) on
 top of it. See `docs/architecture.md` for the full breakdown.
+
+## Safety boundaries
+
+This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; the current implementation falls back to the main connection string if this is omitted. Use synthetic data for demos. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work.
 
 ## Tech stack
 

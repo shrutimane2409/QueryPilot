@@ -111,22 +111,19 @@ public class QueryRepository : IQueryExecutionService
             await SafeRollbackAsync(transaction, cancellationToken);
 
             _logger.LogError(
-                ex,
-                "PostgreSQL rejected the query: {Sql}",
-                sql);
+                "PostgreSQL rejected the query (SQLSTATE {SqlState}).",
+                ex.SqlState);
 
             throw new QueryPilotException(
                 $"The database rejected the query: {ex.MessageText}",
                 422);
         }
-        catch (NpgsqlException ex)
+        catch (NpgsqlException)
         {
             await SafeRollbackAsync(transaction, cancellationToken);
 
             _logger.LogError(
-                ex,
-                "Connection error while executing query.",
-                sql);
+                "Connection error while executing query.");
 
             throw new QueryPilotException(
                 "Could not reach the database. Check the connection string and that PostgreSQL is running.",

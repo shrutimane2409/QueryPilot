@@ -44,7 +44,7 @@ public class SafeQueryOrchestrationService : ISafeQueryOrchestrationService
 
         if (!validation.IsApproved)
         {
-            _logger.LogWarning("Blocked AI-generated SQL for prompt '{Prompt}': {Reasons}", request.Prompt, string.Join("; ", validation.Reasons));
+            _logger.LogWarning("Blocked AI-generated SQL: {Reasons}", string.Join("; ", validation.Reasons));
             return new AskResponse
             {
                 Sql = generated.Sql,
