@@ -96,7 +96,7 @@ public class SqlSafetyValidator : ISqlSafetyValidator
 
         if (reasons.Count > 0)
         {
-            _logger.LogWarning("SQL blocked by safety validator: {Reasons} | SQL: {Sql}", string.Join("; ", reasons), sql);
+            _logger.LogWarning("SQL blocked by safety validator: {Reasons}", string.Join("; ", reasons));
             return SqlValidationResult.Blocked(reasons, sql);
         }
 
