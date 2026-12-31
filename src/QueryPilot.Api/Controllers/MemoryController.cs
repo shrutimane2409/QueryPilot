@@ -11,16 +11,24 @@ namespace QueryPilot.Api.Controllers;
 public class MemoryController : ControllerBase
 {
     private readonly IMemoryService _memoryService;
+    private readonly IWebHostEnvironment _environment;
+    private bool WritesAllowed => _environment.IsDevelopment();
 
-    public MemoryController(IMemoryService memoryService)
+    public MemoryController(IMemoryService memoryService, IWebHostEnvironment environment)
     {
         _memoryService = memoryService;
+        _environment = environment;
     }
+
+    [HttpGet("capabilities")]
+    public ActionResult<MemoryCapabilities> GetCapabilities() => new MemoryCapabilities(WritesAllowed);
 
     [HttpPost]
     [ProducesResponseType(typeof(MemoryDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<MemoryDto>> Create([FromBody] CreateMemoryDto dto, CancellationToken cancellationToken)
     {
+        if (!WritesAllowed) return ReadOnlyMemory();
         var created = await _memoryService.CreateAsync(dto, cancellationToken);
         return CreatedAtAction(nameof(GetAll), new { }, created);
     }
@@ -43,9 +51,19 @@ public class MemoryController : ControllerBase
 
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
+        if (!WritesAllowed) return ReadOnlyMemory();
         await _memoryService.DeleteAsync(id, cancellationToken);
         return NoContent();
     }
+    private ObjectResult ReadOnlyMemory() => StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+    {
+        Status = StatusCodes.Status403Forbidden,
+        Title = "Shared demo memory is read-only outside local development."
+    });
 }
+
+public sealed record MemoryCapabilities(bool WritesAllowed);
+
