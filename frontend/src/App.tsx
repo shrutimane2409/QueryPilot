@@ -51,6 +51,7 @@ function App() {
   const [errorLoading, setErrorLoading] = useState(false);
   const [errorResponse, setErrorResponse] = useState<ErrorResponse | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [memoryWritesAllowed, setMemoryWritesAllowed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const [health, setHealth] = useState("checking");
@@ -73,7 +74,11 @@ function App() {
 
   useEffect(() => {
     if (view === "memory") {
-      api.memories().then(setMemories).catch(() => showToast("Could not load memory entries."));
+      let active = true;
+      setMemoryWritesAllowed(false);
+      api.memories().then(items => { if (active) setMemories(items); }).catch(() => { if (active) showToast("Could not load memory entries."); });
+      api.memoryCapabilities().then(c => { if (active) setMemoryWritesAllowed(c.writesAllowed === true); }).catch(() => { if (active) setMemoryWritesAllowed(false); });
+      return () => { active = false; };
     }
   }, [view]);
 
@@ -242,7 +247,7 @@ function App() {
           {view === "errors" && (
             <ErrorView errorText={errorText} setErrorText={setErrorText} errorSql={errorSql} setErrorSql={setErrorSql} response={errorResponse} loading={errorLoading} onResolve={resolveError} />
           )}
-          {view === "memory" && <MemoryView memories={memories} onDelete={deleteMemory} onCreated={(memory) => setMemories((items) => [memory, ...items])} />}
+          {view === "memory" && <MemoryView memories={memories} writesAllowed={memoryWritesAllowed} onDelete={deleteMemory} onCreated={(memory) => setMemories((items) => [memory, ...items])} />}
         </section>
       </main>
 
@@ -402,11 +407,11 @@ function ToolPage({ icon, eyebrow, title, subtitle, children }: { icon: React.Re
   return <><div className="tool-hero"><div className="tool-icon">{icon}</div><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div></div>{children}</>;
 }
 
-function MemoryView({ memories, onDelete, onCreated }: { memories: Memory[]; onDelete: (id: number) => void; onCreated: (memory: Memory) => void }) {
+function MemoryView({ memories, writesAllowed, onDelete, onCreated }: { memories: Memory[]; writesAllowed: boolean; onDelete: (id: number) => void; onCreated: (memory: Memory) => void }) {
   const [open, setOpen] = useState(false);
-  return <><div className="tool-hero"><div className="tool-icon"><KeyRound /></div><div><div className="eyebrow">CONTEXT FOR YOUR AI</div><h1>AI memory.</h1><p>Store business rules, naming conventions, and schema context that help QueryPilot generate better SQL.</p></div><button className="primary-btn hero-action" onClick={() => setOpen(true)}><Plus size={16} /> Add memory</button></div>
-    <div className="memory-grid">{memories.length === 0 ? <div className="card memory-empty"><EmptyTool icon={<KeyRound />} title="No memory entries yet" text="Add your first business rule or schema note." /><button className="ghost-btn" onClick={() => setOpen(true)}><Plus size={15} /> Add memory</button></div> : memories.map((memory) => <div className="card memory-card" key={memory.id}><div className="memory-head"><span className="tag">{memory.category || "general"}</span><button className="icon-btn danger" onClick={() => onDelete(memory.id)}><Trash2 size={15} /></button></div><h3>{memory.key}</h3><p>{memory.value}</p>{memory.notes && <small>{memory.notes}</small>}</div>)}</div>
-    {open && <MemoryModal onClose={() => setOpen(false)} onCreated={(memory) => { onCreated(memory); setOpen(false); }} />}
+  return <><div className="tool-hero"><div className="tool-icon"><KeyRound /></div><div><div className="eyebrow">CONTEXT FOR YOUR AI</div><h1>AI memory.</h1><p>{writesAllowed ? "Store business rules, naming conventions, and schema context that help QueryPilot generate better SQL." : "Shared demo memory is read-only. Entries are not private or user-specific."}</p></div>{writesAllowed && <button className="primary-btn hero-action" onClick={() => setOpen(true)}><Plus size={16} /> Add memory</button>}</div>
+    <div className="memory-grid">{memories.length === 0 ? <div className="card memory-empty"><EmptyTool icon={<KeyRound />} title="No memory entries yet" text={writesAllowed ? "Add your first business rule or schema note." : "No shared demo entries are available."} />{writesAllowed && <button className="ghost-btn" onClick={() => setOpen(true)}><Plus size={15} /> Add memory</button>}</div> : memories.map((memory) => <div className="card memory-card" key={memory.id}><div className="memory-head"><span className="tag">{memory.category || "general"}</span>{writesAllowed && <button className="icon-btn danger" onClick={() => onDelete(memory.id)} aria-label="Delete memory"><Trash2 size={15} /></button>}</div><h3>{memory.key}</h3><p>{memory.value}</p>{memory.notes && <small>{memory.notes}</small>}</div>)}</div>
+    {open && writesAllowed && <MemoryModal onClose={() => setOpen(false)} onCreated={(memory) => { onCreated(memory); setOpen(false); }} />}
   </>;
 }
 
@@ -416,15 +421,18 @@ function MemoryModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
   const [value, setValue] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   async function save() {
     if (!key.trim() || !value.trim()) return;
     setSaving(true);
-    try { onCreated(await api.createMemory({ category, key, value, notes })); } catch { /* parent toast is unavailable here */ } finally { setSaving(false); }
+    setSaveError(null);
+    try { onCreated(await api.createMemory({ category, key, value, notes })); } catch (error) { setSaveError(error instanceof Error ? error.message : "Could not save memory."); } finally { setSaving(false); }
   }
 
-  return <div className="modal-backdrop"><div className="modal card"><button className="modal-close" onClick={onClose}><X size={18} /></button><div className="eyebrow">NEW MEMORY</div><h2>Teach QueryPilot something.</h2><p>Add context the AI can reuse across queries.</p><label>Category<input value={category} onChange={(e) => setCategory(e.target.value)} /></label><label>Key<input value={key} onChange={(e) => setKey(e.target.value)} placeholder="e.g. customer_status" /></label><label>Value<textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. Active customers have status = 'active'" /></label><label>Notes <span className="muted">(optional)</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label><div className="modal-actions"><button className="ghost-btn" onClick={onClose}>Cancel</button><button className="primary-btn" disabled={saving || !key.trim() || !value.trim()} onClick={save}>{saving ? "Saving..." : "Save memory"}</button></div></div></div>;
+  return <div className="modal-backdrop"><div className="modal card"><button className="modal-close" onClick={onClose}><X size={18} /></button><div className="eyebrow">NEW MEMORY</div><h2>Teach QueryPilot something.</h2><p>Add context the AI can reuse across queries.</p><label>Category<input value={category} onChange={(e) => setCategory(e.target.value)} /></label><label>Key<input value={key} onChange={(e) => setKey(e.target.value)} placeholder="e.g. customer_status" /></label><label>Value<textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. Active customers have status = 'active'" /></label><label>Notes <span className="muted">(optional)</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>{saveError && <p className="api-notice" role="alert">{saveError}</p>}<div className="modal-actions"><button className="ghost-btn" onClick={onClose}>Cancel</button><button className="primary-btn" disabled={saving || !key.trim() || !value.trim()} onClick={save}>{saving ? "Saving..." : "Save memory"}</button></div></div></div>;
 }
 
 export default App;
+
 

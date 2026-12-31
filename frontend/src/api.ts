@@ -103,6 +103,8 @@ export const api = {
 
   memories: () => request<Memory[]>("/api/memory"),
 
+  memoryCapabilities: () => request<{ writesAllowed: boolean }>("/api/memory/capabilities"),
+
   createMemory: (memory: { category: string; key: string; value: string; notes?: string }) =>
     request<Memory>("/api/memory", {
       method: "POST",
@@ -112,4 +114,5 @@ export const api = {
   deleteMemory: (id: number) =>
     request<void>(`/api/memory/${id}`, { method: "DELETE" }),
 };
+
 

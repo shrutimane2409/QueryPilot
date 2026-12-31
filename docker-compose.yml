@@ -25,7 +25,7 @@ services:
     container_name: querypilot-ollama
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - querypilot-ollama:/root/.ollama
     # Pull the model on first start. `docker compose exec ollama ollama pull llama3.2`
@@ -39,7 +39,7 @@ services:
     container_name: querypilot-api
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       AI__Provider: Ollama
@@ -57,3 +57,4 @@ services:
 volumes:
   querypilot-pgdata:
   querypilot-ollama:
+

@@ -27,7 +27,7 @@ top of it. See `docs/architecture.md` for the full breakdown.
 
 ## Safety boundaries
 
-This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; query execution now fails closed if that setting is missing or uses the memory-store username. Docker Compose provisions a demo-only reader restricted to `customers` and `orders`. Use synthetic data for demos. The public memory API is shared and unauthenticated; its contents are included in model context, so do not store confidential data or treat it as user-specific. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work. CI also builds the React frontend from the lockfile.
+This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; query execution now fails closed if that setting is missing or uses the memory-store username. Docker Compose provisions a demo-only reader restricted to `customers` and `orders`. Use synthetic data for demos. The public memory API remains shared and unauthenticated; its contents are included in model context, so do not store confidential data or treat it as user-specific. Outside the Development environment, public memory creation and deletion return HTTP 403, and the UI presents shared memory as read-only. Local Compose binds the API and Ollama ports to loopback; do not expose Development endpoints publicly. This prevents unauthenticated hosted context mutation through these endpoints, not all prompt injection or abuse. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work. CI also builds the React frontend from the lockfile.
 
 ## Tech stack
 
@@ -127,4 +127,5 @@ dotnet test tests/QueryPilot.IntegrationTests
 - [ ] Phase 3 - Conversation memory across turns ("show their orders" referring to the
       previous result set)
 - [ ] Phase 4 - Auth, per-user rate limiting, query history
+
 
