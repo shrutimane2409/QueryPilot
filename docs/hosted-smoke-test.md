@@ -11,3 +11,15 @@ This checklist verifies a deployment without changing credentials or database pe
 7. Record UTC time, frontend and backend revision, health status, query outcome, and any failures; omit keys, tokens and sensitive rows.
 
 Keep the separately configured restricted database reader. A frontend rebuild and backend configuration may still be required; this checklist and the UI changes do not fix a hosting outage on their own.
+
+## Repeatable API smoke check
+
+From the repository root, against the intended public synthetic demo only:
+
+```bash
+python scripts/hosted_smoke.py --api https://your-api.example --frontend https://your-frontend.example
+python -m unittest discover -s scripts -p 'test_*.py'
+```
+
+The first command performs a bounded health and CORS check, a constant `SELECT 1`, a harmless comment-policy rejection, and one non-executing AI dry run. It uses no secrets, never follows redirects, does not query customer tables, and reports only statuses and timing. It requires a working provider and can consume one generation call. A failed result is not proof of a specific infrastructure problem. It does not replace browser/UI verification or prove database privileges. The second command uses simulated HTTP responses and makes no live requests.
+
