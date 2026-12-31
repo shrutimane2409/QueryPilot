@@ -25,7 +25,7 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { api, AskResponse, ErrorResponse, ExplanationResponse, Memory, QueryResult } from "./api";
+import { api, apiConfig, AskResponse, ErrorResponse, ExplanationResponse, Memory, QueryResult } from "./api";
 
 type View = "workspace" | "explain" | "errors" | "memory";
 
@@ -53,6 +53,19 @@ function App() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [health, setHealth] = useState("checking");
+  const [healthAttempt, setHealthAttempt] = useState(0);
+  const [requestError, setRequestError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!apiConfig.baseUrl) { setHealth("unconfigured"); return; }
+    let active = true;
+    setHealth("checking");
+    api.health().then(() => { if (active) setHealth("reachable"); })
+      .catch(() => { if (active) setHealth("unreachable"); });
+    return () => { active = false; };
+  }, [healthAttempt]);
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(null), 2500);
@@ -76,6 +89,9 @@ function App() {
     setLoading(true);
     setAskResponse(null);
     setExplanation(null);
+    setRequestError(null);
+    setSql("");
+    setResult(null);
     try {
       const response = await api.ask(prompt.trim());
       setAskResponse(response);
@@ -83,7 +99,7 @@ function App() {
       setResult(response.result);
       if (!response.approved) showToast("Query blocked by the safety engine.");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Something went wrong.");
+      setRequestError(error instanceof Error ? error.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -92,13 +108,16 @@ function App() {
   async function executeSql() {
     if (sql.trim().length < 3 || loading) return;
     setLoading(true);
+    setRequestError(null);
+    setResult(null);
+    setAskResponse(null);
     try {
       const response = await api.execute(sql);
       setResult(response);
-      setAskResponse((current) => current ? { ...current, approved: true, blockReason: null, result: response, sql } : current);
+      setAskResponse({ approved: true, blockReason: null, result: response, sql });
       showToast("Query executed safely.");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "SQL execution failed.");
+      setRequestError(error instanceof Error ? error.message : "SQL execution failed.");
     } finally {
       setLoading(false);
     }
@@ -173,10 +192,10 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="connection-card">
-            <div className="status-dot" />
+            <div className={`status-dot ${health === "reachable" ? "" : "status-dot-muted"}`} />
             <div>
-              <strong>Local environment</strong>
-              <span>PostgreSQL + Ollama</span>
+              <strong>{apiConfig.isLocal ? "Local environment" : "Hosted demo"}</strong>
+              <span>{apiConfig.baseUrl ? "Configured API" : "API URL required"}</span>
             </div>
           </div>
           <div className="version">QueryPilot v1.0 · .NET 8</div>
@@ -190,12 +209,14 @@ function App() {
           <button className="icon-btn mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20} /></button>
           <div className="breadcrumbs"><span>QueryPilot</span><ArrowRight size={14} /><strong>{title}</strong></div>
           <div className="top-actions">
-            <div className="live-pill"><span className="status-dot" /> API online</div>
-            <a href="http://localhost:8080/swagger" target="_blank" rel="noreferrer" className="icon-btn" title="Open Swagger"><ExternalLink size={17} /></a>
+            <div className="live-pill" role="status"><span className={`status-dot ${health === "reachable" ? "" : "status-dot-muted"}`} /> {health === "reachable" ? "API reachable" : health === "checking" ? "Checking API…" : health === "unconfigured" ? "API not configured" : "API unreachable"}</div>
+            {apiConfig.baseUrl && health !== "checking" && <button className="icon-btn" onClick={() => setHealthAttempt(n => n + 1)} title="Recheck API" aria-label="Recheck API">↻</button>}
+            {apiConfig.isLocal && apiConfig.baseUrl && <a href={`${apiConfig.baseUrl}/swagger`} target="_blank" rel="noreferrer" className="icon-btn" title="Open Swagger"><ExternalLink size={17} /></a>}
           </div>
         </header>
 
         <section className="page">
+          {(apiConfig.error || requestError || health === "unreachable") && <div className="api-notice" role="alert">{apiConfig.error || requestError || "API health check failed. It may be starting up, unavailable, or blocked by CORS. Recheck API or try your query again."}</div>}
           {view === "workspace" && (
             <Workspace
               prompt={prompt}
@@ -305,7 +326,7 @@ function Workspace(props: {
       <div className="feature-strip">
         <Feature icon={<ShieldCheck />} title="Validated" text="Only approved read queries reach the database." />
         <Feature icon={<Database />} title="PostgreSQL native" text="Real schema context and live database results." />
-        <Feature icon={<Sparkles />} title="Local AI" text="Powered by Ollama without an external API key." />
+        <Feature icon={<Sparkles />} title="AI-assisted SQL" text="Generate SQL using the configured backend model." />
       </div>
     </>
   );
@@ -406,3 +427,4 @@ function MemoryModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
 }
 
 export default App;
+

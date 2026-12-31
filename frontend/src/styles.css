@@ -186,3 +186,7 @@ tr:last-child td { border-bottom: 0; }
   .tool-hero h1 { font-size: 34px; }
   .hero-action { margin-left: 0; width: 100%; }
 }
+
+.status-dot-muted { background: #9ca3af; box-shadow: none; }
+.api-notice { margin-bottom: 16px; padding: 12px 16px; border: 1px solid #a47743; border-radius: 8px; color: #f4d0a1; background: rgba(164,119,67,.12); overflow-wrap: anywhere; }
+
